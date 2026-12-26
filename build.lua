@@ -11,6 +11,11 @@
 
 local build = require("lde-build")
 
+-- lde locks in what a build starts, and ninja does not work like that on Windows: it cannot open its own pipes.
+local GENERATOR = jit.os == "Windows" and '-G "MinGW Makefiles" -DCMAKE_MAKE_PROGRAM="%MAKE%"' or "-GNinja"
+-- Without a number, make starts everything at once.
+local PARALLEL = jit.os == "Windows" and " --parallel %NUMBER_OF_PROCESSORS%" or " --parallel"
+
 -- >= 3.6.4 is required: 3.6.2 built with GCC 15+ breaks every TLS 1.3 handshake
 -- (mbedTLS issues #9814 and #10234), and host builds use gcc here.
 local VERSION = "3.6.8"
@@ -34,5 +39,5 @@ end
 -- Its warnings are not fatal here: a newer compiler than its release knew warns
 -- about code that is correct, and that is not this build's to fail on.
 ---@format disable-next
-build:sh('cmake -S "' .. src .. '" -B "' .. src .. '/build" -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=-g0 -DMBEDTLS_FATAL_WARNINGS=OFF -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_PREFIX="' .. build.outDir .. '"')
-build:sh('cmake --build "' .. src .. '/build" --parallel --target install')
+build:sh('cmake -S "' .. src .. '" -B "' .. src .. '/build" ' .. GENERATOR .. ' -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=-g0 -DMBEDTLS_FATAL_WARNINGS=OFF -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_PREFIX="' .. build.outDir .. '"')
+build:sh('cmake --build "' .. src .. '/build"' .. PARALLEL .. ' --target install')
